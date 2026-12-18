@@ -29,7 +29,7 @@ This repository is Deny Shabtheswar's BSc (Hons) Computer Science final-year pro
 - `npm install` · `docker compose up -d` · `npm run db:migrate` · `npm test` · `npm run demo` · `npm run build`
 
 ## Current milestone
-M0 Setup, then M1 PP demo slice (freeze 2 Nov 2026). See `docs/PROTOTYPE_PLAN.md`.
+M2 IPD (slides due 28 Jan 2027). See `docs/PROTOTYPE_PLAN.md`.
 
 ## Git
 - One branch per task (`m1/actor-tagging`), small commits with clear messages, merge only with green tests.
