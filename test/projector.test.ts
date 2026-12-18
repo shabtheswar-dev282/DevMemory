@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import { projectMemory, renderSummaryAsMarkdown } from "../src/domain/projector.js";
 import { MemoryEvent } from "../src/domain/types.js";
 
+// The projector does not read provenance, so these events carry none.
+const noProvenance = { actor: null, clientName: null, clientVersion: null, sessionId: null };
+
 function event<T>(id: number, eventType: MemoryEvent["eventType"], payload: T, createdAt = "2026-01-01T00:00:00.000Z"): MemoryEvent {
-  return { id, projectId: "demo", eventType, payload: payload as never, actor: null, createdAt };
+  return { id, projectId: "demo", eventType, payload: payload as never, ...noProvenance, createdAt };
 }
 
 describe("projectMemory", () => {
@@ -77,7 +80,7 @@ describe("projectMemory", () => {
 describe("renderSummaryAsMarkdown", () => {
   it("only renders sections that have content", () => {
     const summary = projectMemory("demo", [
-      { id: 1, projectId: "demo", eventType: "todo_added", payload: { todoId: "T-1", title: "Ship it" }, actor: null, createdAt: "2026-01-01T00:00:00.000Z" },
+      { id: 1, projectId: "demo", eventType: "todo_added", payload: { todoId: "T-1", title: "Ship it" }, ...noProvenance, createdAt: "2026-01-01T00:00:00.000Z" },
     ]);
     const md = renderSummaryAsMarkdown(summary);
     expect(md).toContain("Open TODOs");

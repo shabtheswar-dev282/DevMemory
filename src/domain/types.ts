@@ -8,6 +8,8 @@
  * the source of truth, everything else is a read-side projection of it.
  */
 
+import type { Provenance } from "./provenance.js";
+
 export const EVENT_TYPES = [
   "decision_recorded",
   "bug_reported",
@@ -63,16 +65,19 @@ export interface MemoryEvent<T extends EventPayload = EventPayload> {
   projectId: string;
   eventType: EventType;
   payload: T;
+  // Null only on events written before provenance was mandatory (R1).
   actor: string | null;
+  clientName: string | null;
+  clientVersion: string | null;
+  sessionId: string | null;
   createdAt: string; // ISO timestamp
 }
 
 /** A new event, not yet assigned an id or timestamp by storage. */
-export interface NewMemoryEvent<T extends EventPayload = EventPayload> {
+export interface NewMemoryEvent<T extends EventPayload = EventPayload> extends Provenance {
   projectId: string;
   eventType: EventType;
   payload: T;
-  actor?: string | null;
 }
 
 /** The compact, AI-readable projection of a project's memory. */

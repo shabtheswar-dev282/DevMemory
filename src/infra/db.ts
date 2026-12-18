@@ -4,9 +4,16 @@ import { Pool, type PoolConfig } from "pg";
  * Builds a Postgres connection pool from environment variables.
  * Accepts either a single DATABASE_URL, or discrete PG* variables —
  * whichever is set. See .env.example for both forms.
+ * `database` overrides only the database name (used by the tests, which
+ * run in a temporary database).
  */
-export function createPool(): Pool {
-  const connectionString = process.env.DATABASE_URL;
+export function createPool(database?: string): Pool {
+  let connectionString = process.env.DATABASE_URL;
+  if (connectionString && database) {
+    const url = new URL(connectionString);
+    url.pathname = `/${database}`;
+    connectionString = url.toString();
+  }
 
   const config: PoolConfig = connectionString
     ? { connectionString }
@@ -15,7 +22,7 @@ export function createPool(): Pool {
         port: Number(process.env.PGPORT ?? 5432),
         user: process.env.PGUSER ?? "postgres",
         password: process.env.PGPASSWORD ?? "postgres",
-        database: process.env.PGDATABASE ?? "devmemory",
+        database: database ?? process.env.PGDATABASE ?? "devmemory",
       };
 
   const pool = new Pool(config);

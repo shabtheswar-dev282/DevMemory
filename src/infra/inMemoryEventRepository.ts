@@ -21,7 +21,10 @@ export class InMemoryEventRepository implements EventRepository {
       projectId: event.projectId,
       eventType: event.eventType,
       payload: event.payload,
-      actor: event.actor ?? null,
+      actor: event.actor,
+      clientName: event.clientName,
+      clientVersion: event.clientVersion,
+      sessionId: event.sessionId,
       createdAt: new Date().toISOString(),
     };
     this.events.push(stored);
