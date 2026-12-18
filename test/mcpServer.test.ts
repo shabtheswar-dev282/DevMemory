@@ -100,3 +100,59 @@ describe("provenance on writes (R1)", () => {
     expect(event).toMatchObject({ actor: "unknown", clientName: "new-agent", clientVersion: "3.2.1" });
   });
 });
+
+describe("decision subject (M1.2)", () => {
+  let repository: InMemoryEventRepository;
+  let client: Client;
+
+  beforeEach(async () => {
+    repository = new InMemoryEventRepository();
+    const rules = [
+      { folder: "src/auth", component: "auth" },
+      { folder: "src/api", component: "api" },
+    ];
+    client = await connectClient(buildMcpServer(new MemoryService(repository, rules)), "claude-code", "1.0.0");
+  });
+
+  const record = async (subject: Record<string, unknown>) => {
+    const result = await client.callTool({
+      name: "record_decision",
+      arguments: { project_id: "p", title: "Use JWT", rationale: "Stateless", ...subject },
+    });
+    const [block] = result.content as Array<{ text: string }>;
+    return { isError: result.isError ?? false, text: block.text };
+  };
+
+  it("stores the files and the components found from them, and tells the agent", async () => {
+    const reply = await record({ files: ["src/auth/", "src/api/login.ts"] });
+
+    expect(reply).toEqual({ isError: false, text: 'Recorded decision: "Use JWT" (components: api, auth)' });
+    const [event] = await repository.listByProject("p");
+    expect(event.payload).toEqual({
+      title: "Use JWT",
+      rationale: "Stateless",
+      files: ["src/auth/", "src/api/login.ts"],
+      components: ["api", "auth"],
+    });
+  });
+
+  it("still accepts a decision without a subject", async () => {
+    const reply = await record({});
+
+    expect(reply).toEqual({ isError: false, text: 'Recorded decision: "Use JWT" (components: none)' });
+    const [event] = await repository.listByProject("p");
+    expect(event.payload).toEqual({ title: "Use JWT", rationale: "Stateless" });
+  });
+
+  it.each([
+    ["an unknown component", { files: ["src/auth/"], component: "authentication" }, "Valid names: api, auth."],
+    ["an absolute path", { files: ["C:\\app\\src\\auth\\a.ts"] }, "is an absolute path"],
+    ['a path with ".."', { files: ["src/auth/a.ts", "../a.ts"] }, 'contains ".."'],
+  ])("rejects %s, says why, and stores nothing", async (_case, subject, reason) => {
+    const reply = await record(subject);
+
+    expect(reply.isError).toBe(true);
+    expect(reply.text).toContain(reason);
+    expect(await repository.listByProject("p")).toEqual([]);
+  });
+});

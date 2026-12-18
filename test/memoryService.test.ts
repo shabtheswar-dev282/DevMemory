@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryService } from "../src/domain/memoryService.js";
 import type { Provenance } from "../src/domain/provenance.js";
+import type { DecisionRecordedPayload } from "../src/domain/types.js";
 import { InMemoryEventRepository } from "../src/infra/inMemoryEventRepository.js";
 
 // These tests exercise the exact same MemoryService the MCP server calls,
@@ -27,6 +28,17 @@ describe("MemoryService", () => {
     const summary = await service.getProjectMemory("proj-1");
     expect(summary.decisions).toHaveLength(1);
     expect(summary.decisions[0].title).toBe("Use MCP");
+  });
+
+  it("keeps the components an old decision was stored with when the config changes", async () => {
+    const repository = new InMemoryEventRepository();
+    const decision = { title: "Use JWT", rationale: "Stateless", files: ["src/auth/"] };
+
+    await new MemoryService(repository, [{ folder: "src/auth", component: "auth" }]).recordDecision("p", decision, source);
+    await new MemoryService(repository, [{ folder: "src/auth", component: "login" }]).recordDecision("p", decision, source);
+
+    const events = await repository.listByProject("p");
+    expect(events.map((e) => (e.payload as DecisionRecordedPayload).components)).toEqual([["auth"], ["login"]]);
   });
 
   it("full bug lifecycle: report then resolve moves it out of openBugs", async () => {

@@ -82,6 +82,19 @@ Once connected, start a session with: *"Call get_project_memory for project my-r
 Every subsequent `record_decision` / `report_bug` / `add_todo` call from that session — or from a
 different AI client pointed at the same project id — becomes visible to the next session immediately.
 
+## Linking decisions to components
+
+`record_decision` can also say what a decision is about. Agents pass `files` (relative to the project
+root), and `devmemory.config.json` maps folders to components:
+
+```json
+{ "components": { "src/auth/**": "auth" } }
+```
+
+The files and the components are stored in the event, so changing this file later never changes old
+events. An agent can pass `component` to override the folder rules, but only with a name from this file.
+Restart the MCP server in each agent after editing it. The rules are shared by all projects.
+
 ## Project structure
 
 ```
@@ -92,7 +105,10 @@ src/
     projector.ts       # event log -> current-state summary (pure function)
     memoryService.ts    # use cases: recordDecision, reportBug, getProjectMemory, ...
     eventRepository.ts   # storage interface (port)
+  graph/
+    components.ts      # cleans file paths, maps files to components (pure functions)
   infra/              # adapters
+    config.ts           # reads and checks devmemory.config.json
     db.ts               # Postgres connection pool
     migrations.ts        # applies schema.sql and db/migrations, each file once
     postgresEventRepository.ts   # production storage adapter
@@ -100,6 +116,7 @@ src/
   mcp/
     server.ts          # registers the 8 MCP tools, calls MemoryService
   index.ts             # entrypoint: wires everything together, starts stdio transport
+devmemory.config.json  # folder -> component rules
 db/schema.sql          # base event log schema
 db/migrations/         # numbered changes to the schema
 scripts/
@@ -108,8 +125,10 @@ scripts/
 test/
   projector.test.ts      # pure unit tests, no I/O
   memoryService.test.ts    # service-layer tests against InMemoryEventRepository
+  components.test.ts       # files -> components, explicit component, rejected paths
+  config.test.ts           # devmemory.config.json: valid, missing and broken files
   provenance.test.ts       # client name -> actor mapping
-  mcpServer.test.ts        # real MCP handshakes: every write is tagged
+  mcpServer.test.ts        # real MCP handshakes: every write is tagged; decision subjects
   postgresEventRepository.test.ts   # migration and SQL, in a temporary database
 ```
 
@@ -118,7 +137,7 @@ test/
 | Tool | Purpose |
 |---|---|
 | `get_project_memory` | Fetch current memory as compact Markdown — call at the start of every session |
-| `record_decision` | Record an architecture/design decision and why it was made |
+| `record_decision` | Record an architecture/design decision, why it was made, and the files it is about |
 | `report_bug` | Record a known bug |
 | `resolve_bug` | Mark a bug resolved and record the fix |
 | `add_todo` | Add a pending task |

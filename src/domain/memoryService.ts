@@ -1,3 +1,4 @@
+import { decisionSubject, type ComponentRule } from "../graph/components.js";
 import { EventRepository } from "./eventRepository.js";
 import { projectMemory, renderSummaryAsMarkdown } from "./projector.js";
 import type { Provenance } from "./provenance.js";
@@ -12,6 +13,14 @@ import {
   TodoCompletedPayload,
 } from "./types.js";
 
+/** A decision as an agent gives it, before its components are worked out. */
+export interface DecisionInput {
+  title: string;
+  rationale: string;
+  files?: string[];
+  component?: string;
+}
+
 /**
  * The application/use-case layer. This is what the MCP server (and,
  * later, the web dashboard API) calls — it never talks to the database
@@ -20,9 +29,19 @@ import {
  * independently (Single Responsibility + Dependency Inversion).
  */
 export class MemoryService {
-  constructor(private readonly repo: EventRepository) {}
+  constructor(
+    private readonly repo: EventRepository,
+    private readonly componentRules: ComponentRule[] = []
+  ) {}
 
-  async recordDecision(projectId: string, payload: DecisionRecordedPayload, source: Provenance): Promise<MemoryEvent> {
+  async recordDecision(
+    projectId: string,
+    { title, rationale, files, component }: DecisionInput,
+    source: Provenance
+  ): Promise<MemoryEvent<DecisionRecordedPayload>> {
+    // Stored now, not worked out on reading, so a later change to the config
+    // never changes what an old event says. Throws before anything is written.
+    const payload = { title, rationale, ...decisionSubject({ files, component }, this.componentRules) };
     await this.repo.ensureProject(projectId);
     return this.repo.append({ projectId, eventType: "decision_recorded", payload, ...source });
   }

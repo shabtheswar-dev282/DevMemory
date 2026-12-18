@@ -57,11 +57,26 @@ export function buildMcpServer(memory: MemoryService): McpServer {
         project_id: projectIdSchema,
         title: z.string().min(1).describe("Short name for the decision, e.g. 'Use Postgres for event log'"),
         rationale: z.string().min(1).describe("Why this decision was made"),
+        files: z
+          .array(z.string().trim().min(1))
+          .optional()
+          .describe(
+            "Files or folders the decision is about, relative to the project root, e.g. ['src/auth/']. " +
+              "Give these whenever you can: they link the decision to a component of the project."
+          ),
+        component: z
+          .string()
+          .optional()
+          .describe(
+            "Normally leave this empty and give files instead. Only to override the component found from the " +
+              "files; it must be one of the configured component names."
+          ),
       },
     },
-    async ({ project_id, title, rationale }) => {
-      await memory.recordDecision(project_id, { title, rationale }, provenance());
-      return { content: [{ type: "text", text: `Recorded decision: "${title}"` }] };
+    async ({ project_id, title, rationale, files, component }) => {
+      const event = await memory.recordDecision(project_id, { title, rationale, files, component }, provenance());
+      const components = event.payload.components?.join(", ") ?? "none";
+      return { content: [{ type: "text", text: `Recorded decision: "${title}" (components: ${components})` }] };
     }
   );
 

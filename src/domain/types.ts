@@ -8,6 +8,7 @@
  * the source of truth, everything else is a read-side projection of it.
  */
 
+import type { DecisionSubject } from "../graph/components.js";
 import type { Provenance } from "./provenance.js";
 
 export const EVENT_TYPES = [
@@ -21,7 +22,9 @@ export const EVENT_TYPES = [
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
-export interface DecisionRecordedPayload {
+// files and components are missing when the decision names no subject, and on
+// every decision recorded before M1.2.
+export interface DecisionRecordedPayload extends DecisionSubject {
   title: string;
   rationale: string;
 }

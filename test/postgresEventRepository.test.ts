@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MemoryService } from "../src/domain/memoryService.js";
 import type { Provenance } from "../src/domain/provenance.js";
 import { createPool } from "../src/infra/db.js";
 import { migrate } from "../src/infra/migrations.js";
@@ -81,6 +82,20 @@ describe.skipIf(!available)("PostgreSQL storage (temporary database)", () => {
     expect(stored).toMatchObject(source);
     expect(await repository.listByProject("new")).toEqual([stored]);
     expect(await repository.search("new", "fridays")).toEqual([stored]);
+  });
+
+  it("stores and reads back what a decision is about", async () => {
+    const repository = new PostgresEventRepository(pool);
+    const service = new MemoryService(repository, [{ folder: "src/auth", component: "auth" }]);
+    const source: Provenance = { actor: "cursor", clientName: "cursor-vscode", clientVersion: "1.0.0", sessionId: randomUUID() };
+    const stored = await service.recordDecision(
+      "subject",
+      { title: "Use JWT", rationale: "Stateless", files: ["src/auth/"] },
+      source
+    );
+
+    expect(stored.payload).toEqual({ title: "Use JWT", rationale: "Stateless", files: ["src/auth/"], components: ["auth"] });
+    expect(await repository.listByProject("subject")).toEqual([stored]);
   });
 
   it.each(["actor", "client_name", "client_version", "session_id"])(
