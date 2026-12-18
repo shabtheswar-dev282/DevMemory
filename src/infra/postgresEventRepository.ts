@@ -8,8 +8,14 @@ interface EventRow {
   event_type: string;
   payload: unknown;
   actor: string | null;
+  client_name: string | null;
+  client_version: string | null;
+  session_id: string | null;
   created_at: Date;
 }
+
+const EVENT_COLUMNS =
+  "id, project_id, event_type, payload, actor, client_name, client_version, session_id, created_at";
 
 function rowToEvent<T extends EventPayload>(row: EventRow): MemoryEvent<T> {
   return {
@@ -18,6 +24,9 @@ function rowToEvent<T extends EventPayload>(row: EventRow): MemoryEvent<T> {
     eventType: row.event_type as MemoryEvent["eventType"],
     payload: row.payload as T,
     actor: row.actor,
+    clientName: row.client_name,
+    clientVersion: row.client_version,
+    sessionId: row.session_id,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -37,17 +46,26 @@ export class PostgresEventRepository implements EventRepository {
 
   async append<T extends EventPayload>(event: NewMemoryEvent<T>): Promise<MemoryEvent<T>> {
     const result = await this.pool.query<EventRow>(
-      `INSERT INTO memory_events (project_id, event_type, payload, actor)
-       VALUES ($1, $2, $3::jsonb, $4)
-       RETURNING id, project_id, event_type, payload, actor, created_at`,
-      [event.projectId, event.eventType, JSON.stringify(event.payload), event.actor ?? null]
+      `INSERT INTO memory_events
+         (project_id, event_type, payload, actor, client_name, client_version, session_id)
+       VALUES ($1, $2, $3::jsonb, $4, $5, $6, $7)
+       RETURNING ${EVENT_COLUMNS}`,
+      [
+        event.projectId,
+        event.eventType,
+        JSON.stringify(event.payload),
+        event.actor,
+        event.clientName,
+        event.clientVersion,
+        event.sessionId,
+      ]
     );
     return rowToEvent<T>(result.rows[0]);
   }
 
   async listByProject(projectId: string): Promise<MemoryEvent[]> {
     const result = await this.pool.query<EventRow>(
-      `SELECT id, project_id, event_type, payload, actor, created_at
+      `SELECT ${EVENT_COLUMNS}
        FROM memory_events
        WHERE project_id = $1
        ORDER BY id ASC`,
@@ -58,7 +76,7 @@ export class PostgresEventRepository implements EventRepository {
 
   async search(projectId: string, term: string): Promise<MemoryEvent[]> {
     const result = await this.pool.query<EventRow>(
-      `SELECT id, project_id, event_type, payload, actor, created_at
+      `SELECT ${EVENT_COLUMNS}
        FROM memory_events
        WHERE project_id = $1
          AND payload::text ILIKE $2

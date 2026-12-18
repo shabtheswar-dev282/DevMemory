@@ -50,8 +50,8 @@ npm install
 docker compose up -d
 cp .env.example .env
 
-npm run db:migrate     # applies db/schema.sql
-npm test                # 13 unit tests, no database required
+npm run db:migrate     # applies db/schema.sql, then any new files in db/migrations
+npm test                # the PostgreSQL tests are skipped if no database is running
 npm run demo             # starts the MCP server and drives it with a real client
 ```
 
@@ -88,23 +88,29 @@ different AI client pointed at the same project id — becomes visible to the ne
 src/
   domain/            # pure business logic — no MCP, no Postgres
     types.ts          # event and payload types
+    provenance.ts      # who wrote an event: MCP client name -> actor, session id
     projector.ts       # event log -> current-state summary (pure function)
     memoryService.ts    # use cases: recordDecision, reportBug, getProjectMemory, ...
     eventRepository.ts   # storage interface (port)
   infra/              # adapters
     db.ts               # Postgres connection pool
+    migrations.ts        # applies schema.sql and db/migrations, each file once
     postgresEventRepository.ts   # production storage adapter
     inMemoryEventRepository.ts    # test storage adapter
   mcp/
     server.ts          # registers the 8 MCP tools, calls MemoryService
   index.ts             # entrypoint: wires everything together, starts stdio transport
-db/schema.sql          # event log schema
+db/schema.sql          # base event log schema
+db/migrations/         # numbered changes to the schema
 scripts/
-  migrate.ts            # applies schema.sql
+  migrate.ts            # npm run db:migrate
   demo-client.ts          # drives the MCP server as a real client, end to end
 test/
   projector.test.ts      # pure unit tests, no I/O
   memoryService.test.ts    # service-layer tests against InMemoryEventRepository
+  provenance.test.ts       # client name -> actor mapping
+  mcpServer.test.ts        # real MCP handshakes: every write is tagged
+  postgresEventRepository.test.ts   # migration and SQL, in a temporary database
 ```
 
 ## Available MCP tools

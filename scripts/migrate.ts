@@ -1,19 +1,12 @@
 import "dotenv/config";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
 import { createPool } from "../src/infra/db.js";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
+import { migrate } from "../src/infra/migrations.js";
 
 async function main() {
-  const schemaPath = join(__dirname, "..", "db", "schema.sql");
-  const sql = readFileSync(schemaPath, "utf-8");
-
   const pool = createPool();
   try {
-    await pool.query(sql);
-    console.log("[migrate] schema applied successfully");
+    const applied = await migrate(pool);
+    console.log(`[migrate] schema up to date; new migrations: ${applied.join(", ") || "none"}`);
   } finally {
     await pool.end();
   }
